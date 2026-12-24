@@ -1,0 +1,22 @@
+name: Build DM-32 PL
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/cache@v4
+        id: tc
+        with:
+          path: ~/toolchains/csky-elf
+          key: csky-${{ hashFiles('tools/build-csky-toolchain.sh') }}
+      - run: sudo apt-get update && sudo apt-get install -y build-essential libgmp-dev libmpfr-dev libmpc-dev texinfo flex bison
+      - if: steps.tc.outputs.cache-hit != 'true'
+        run: bash tools/build-csky-toolchain.sh
+      - run: make BOARD=dm32 -j4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dm32-polski
+          path: build/dm32/rfoundry_dm32.bin
