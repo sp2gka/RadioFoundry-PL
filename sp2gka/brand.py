@@ -37,3 +37,12 @@ local = head + """	if (board === "dm32") {
 	if (board !== "dm32") throw new Error("Ta strona ma firmware tylko dla DM-32UV");
 """
 open(js, "w", encoding="utf-8").write(s.replace(head, local, 1))
+
+# Offer the DM-32UV only: the flasher draws its radio cards from data/radios.json.
+import json
+p = out + "/data/radios.json"
+d = json.load(open(p, encoding="utf-8"))
+d["radios"] = [r for r in d["radios"] if r["id"] == "dm32"]
+d["planned"] = []
+assert d["radios"], "dm32 missing from radios.json"
+json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False)
