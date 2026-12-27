@@ -15,3 +15,25 @@ s = re.sub(r"<title>.*?</title>", "<title>Flasher · SP2GKA</title>", s, 1)
 s = s.replace("</head>", "<style>.site-header{background:#000;border-bottom:2px solid #00e0d0}"
               ".site-header a,.site-header b{color:#00e0d0}</style></head>", 1)
 open(p, "w", encoding="utf-8").write(s)
+
+# The stock flasher orders every image from the upstream build service, which has never heard of this build.
+# For the DM-32 it must take the image this site built (firmware/dm32/) instead.
+js = out + "/static/js/flasher/app.js"
+s = open(js, encoding="utf-8").read()
+head = "async function buildImage({ board, flashBoard, ref, features, options, id }, said) {\n"
+assert head in s, "flasher changed: buildImage not found"
+local = head + """	if (board === "dm32") {
+		const base = new URL("../../../firmware/dm32/rfoundry-dm32-v26.12", import.meta.url).href;
+		const get = async (url) => {
+			const r = await fetch(url, { cache: "no-store" });
+			if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+			return r;
+		};
+		const m = await (await get(base + ".json")).json();
+		const img = new Uint8Array(await (await get(base + ".bin")).arrayBuffer());
+		await verify(m, img, fb(), flashBoard);
+		return { manifest: m, image: img, build: "sp2gka-v26.12" };
+	}
+	if (board !== "dm32") throw new Error("Ta strona ma firmware tylko dla DM-32UV");
+"""
+open(js, "w", encoding="utf-8").write(s.replace(head, local, 1))
