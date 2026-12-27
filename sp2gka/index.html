@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SP2GKA · soft do Baofeng DM-32UV</title>
+<style>
+:root{--c:#00e0d0;--d:#00383f}*{box-sizing:border-box}
+body{margin:0;background:#000;color:#eef;font:16px/1.55 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:0 18px 40px}
+header{border-bottom:2px solid var(--c);padding:14px 18px;display:flex;gap:18px;flex-wrap:wrap;font:700 18px monospace}
+header b{color:var(--c);margin-right:auto}a{color:var(--c);text-decoration:none}
+h1{font-size:clamp(30px,6vw,52px);margin:40px 0 8px}h2{color:var(--c);margin-top:48px;font-family:monospace}
+.btn{display:inline-block;background:var(--c);color:#000;font-weight:700;padding:13px 26px;border-radius:8px;margin-top:12px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px}
+figure{margin:0;border:2px solid var(--d);border-radius:12px;padding:8px}figure img{width:100%;display:block;image-rendering:auto}
+figcaption{text-align:center;color:#9ac;margin-top:6px}
+.box{background:#061417;border-left:4px solid var(--c);padding:14px 18px;border-radius:6px}
+footer{color:#789;font-size:13px;border-top:1px solid var(--d);padding-top:16px;margin-top:48px}
+</style></head><body>
+<header><b>▮ SP2GKA RADIO</b><a href="#ekrany">Ekrany</a><a href="#wersje">Wersje</a><a href="flash/index.html?reporting=0">Flasher</a></header>
+<main>
+<h1>Polski soft do Baofeng DM-32UV</h1>
+<p>Własny ekran VFO/MR z dużą częstotliwością, menu z ikonami, polskie napisy i style kolorów. DMR, FM i C4FM (YSF).</p>
+<a class="btn" href="flash/index.html?reporting=0">Wgraj do radia →</a>
+<h2 id="ekrany">Ekrany</h2>
+<div class="g">
+<figure><img src="img/01_kanal_DMR.png" alt="Kanał DMR"><figcaption>Kanał DMR</figcaption></figure>
+<figure><img src="img/02_kanal_FM.png" alt="Kanał FM"><figcaption>Kanał FM</figcaption></figure>
+<figure><img src="img/03_VFO.png" alt="VFO"><figcaption>VFO</figcaption></figure>
+<figure><img src="img/04_nadawanie.png" alt="Nadawanie"><figcaption>Nadawanie</figcaption></figure>
+<figure><img src="img/06_menu.png" alt="Menu"><figcaption>Menu</figcaption></figure>
+<figure><img src="img/05_blokada.png" alt="Blokada"><figcaption>Blokada klawiszy</figcaption></figure>
+<figure><img src="img/11_jasny_LCD.png" alt="Styl jasny"><figcaption>Styl bursztynowy LCD</figcaption></figure>
+<figure><img src="img/12_pomaranczowy.png" alt="Styl pomarańczowy"><figcaption>Styl pomarańczowy</figcaption></figure>
+</div>
+<h2 id="wersje">Wersje</h2>
+<div class="box"><strong>v26.12</strong> (grudzień 2026), testowa
+<ul><li>własny układ VFO/MR i menu z ikonami</li><li>polskie menu</li><li>nazwa radia z ustawień w nagłówku</li><li>style kolorów, jasny styl LCD</li><li>„Zrobione przez SP2GKA” w informacjach</li></ul></div>
+<h2>Przed wgraniem</h2>
+<p class="box">Wersja nie była jeszcze sprawdzona na radiu. Zrób kopię radia, przygotuj fabryczny plik <code>DM32.01.01.049.bin</code> i kabel programujący. Tryb aktualizacji: trzymaj <strong>PTT + SK1</strong> i włącz radio. Użyj Chrome lub Edge. Flasher jest po angielsku.</p>
+<footer>SP2GKA. Oparte na <a href="https://github.com/gzalo/RadioFoundry">RadioFoundry</a>, licencja MIT, © 2026 The RadioFoundry Authors. Ekrany pochodzą z symulatora.</footer>
+</main></body></html>
