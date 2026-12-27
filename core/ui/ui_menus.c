@@ -5743,6 +5743,7 @@ static const char *about_text(void)
 	// every line "Label: value" (ui_draw_text_page shows labels dim), each on its own line: "RadioFoundry v26.11" was
 	// wider than the display and the release wrapped without its label. A release: its name, then the commit it was
 	// built from; any other build: the commit alone
+	sb_str(&b, "Zrobione przez: SP2GKA\n");
 	sb_str(&b, TR(ABOUT_BODY_FIRMWARE, "Firmware: "));
 	sb_str(&b, "RadioFoundry\n");
 	if (RFOUNDRY_RELEASE[0] != '\0') {

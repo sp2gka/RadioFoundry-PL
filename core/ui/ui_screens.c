@@ -3,6 +3,7 @@
 // Home, quick settings and the boot splash, laid out from the display size (docs/ux/information-architecture.md 3, 5;
 // docs/ux/wireframes). Regions top to bottom: status strip, place, talk target, activity, hint row.
 #include <string.h>
+#include "sp_digits.h"
 #include "board.h"
 #include "ui_screens.h"
 #include "fmt.h"
@@ -71,9 +72,12 @@ static void accent_apply(void)
 	color_t c = acc[a];
 	if (a == UI_ACCENT_DEFAULT && ui_theme == UI_THEME_HIGH_CONTRAST)
 		c = RGB565(255, 255, 255);	// high contrast has no gray: its default strip is white
+	bool sp = a == UI_ACCENT_DEFAULT && ui_theme == UI_THEME_DARK;	// the default dark look: amber
+	if (sp)
+		c = RGB565(255, 184, 40);
 	ui_col.strip_bg = c;
 	ui_col.strip_warn = warn[a];
-	if (a != UI_ACCENT_DEFAULT) {
+	if (a != UI_ACCENT_DEFAULT || sp) {
 		ui_col.focus = c;
 		ui_col.focus_fg = RGB565(0, 0, 0);
 		ui_col.chnum = ui_theme == UI_THEME_LIGHT ? ui_col.fg : c;	// light shades don't read as digits on white
@@ -137,16 +141,16 @@ void ui_theme_set(uint8_t theme)
 		ui_col.hint_bg = RGB565(0, 0, 0);
 		ui_col.priv = RGB565(0, 255, 255);
 	} else {
-		ui_col.bg = RGB565(0, 0, 0);
+		ui_col.bg = RGB565(8, 14, 28);
 		ui_col.fg = RGB565(255, 255, 255);
-		ui_col.dim = RGB565(168, 168, 168);
-		ui_col.line = RGB565(72, 72, 72);
+		ui_col.dim = RGB565(150, 172, 205);
+		ui_col.line = RGB565(48, 68, 104);
 		ui_col.tx = RGB565(224, 32, 32);
 		ui_col.rx = RGB565(40, 184, 72);
 		ui_col.warn = RGB565(240, 168, 0);
 		ui_col.idle = RGB565(96, 96, 96);
 		ui_col.focus = RGB565(32, 96, 200);
-		ui_col.hint_bg = RGB565(32, 32, 32);
+		ui_col.hint_bg = RGB565(24, 36, 60);
 		ui_col.priv = RGB565(64, 140, 255);
 	}
 	ui_col.idle_fg = ui_col.pill_fg;
@@ -1376,7 +1380,7 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 // RX signal meter: segments for -120 .. -60 dBm
 static void draw_meter(int x, int y, int w, int h, int16_t dbm)
 {
-	int seg = 10;
+	int seg = 15;
 	int pitch = w / seg;
 	int lit = (dbm + 120) * seg / 60;
 	if (lit < 0) lit = 0;
@@ -1384,12 +1388,12 @@ static void draw_meter(int x, int y, int w, int h, int16_t dbm)
 	if (dbm > -120 && lit == 0)
 		lit = 1;
 	for (int i = 0; i < seg; i++) {
-		if (i < lit)
-			gfx_fill(x + i * pitch, y, pitch - 1, h, ui_col.rx);
-		else if (gfx_bpp() == 1)
-			gfx_rect(x + i * pitch, y, pitch - 1, h, ui_col.line);
+		int sh = h / 2 + (h - h / 2) * (i + 1) / seg;
+		color_t c = i >= lit ? ui_col.line : i >= 9 ? ui_col.tx : ui_col.rx;
+		if (i >= lit && gfx_bpp() == 1)
+			gfx_rect(x + i * pitch, y + h - sh, pitch - 1, sh, c);
 		else
-			gfx_fill(x + i * pitch, y, pitch - 1, h, ui_col.line);
+			gfx_fill(x + i * pitch, y + h - sh, pitch - 1, sh, c);
 	}
 }
 
@@ -2656,6 +2660,8 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	gfx_text(f, 0, y, fit, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
 }
 
+static void sp_home(const radio_view_t *v, const ui_state_t *s);
+static bool sp_ok(void);
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
 #if CONFIG_DUAL_WATCH
@@ -2675,14 +2681,26 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 	}
 #endif
 	gfx_clear(ui_col.bg);
+	if (sp_ok() && !s->large_text && !s->entry && (v->state == RS_IDLE || v->state == RS_RX || v->state == RS_TX)) {
+		sp_home(v, s);
+		ui_draw_banner(s);
+		if (s->toast != NULL)
+			ui_draw_hint(s->toast, true);
+		return;
+	}
 	ui_draw_top(v, s, NULL, NULL);
+	// frequency entry, a refused PTT and large text keep the stock screen, which says why
 	if (s->large_text) {
 		draw_home_large(v, s);
 	} else {
+		if (gfx_bpp() != 1 && ui_layout.sep_y >= 0 && ui_theme != UI_THEME_LIGHT) {
+			gfx_fill(0, ui_layout.strip_h, gfx_width(), ui_layout.sep_y - ui_layout.strip_h, ui_col.hint_bg);
+			gfx_fill(0, ui_layout.sep_y - 2, gfx_width(), 2, ui_col.focus);
+		}
 		draw_place(v, s);
 		draw_talk(v, s->label_first);
 		draw_chips(v, s);
-		if (ui_layout.sep_y >= 0)
+		if (ui_layout.sep_y >= 0 && (gfx_bpp() == 1 || ui_theme == UI_THEME_LIGHT))
 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
 		draw_activity(v, s);
 	}
@@ -3619,11 +3637,288 @@ int ui_list_rows(const ui_list_t *l)
 	return n < 1 ? 1 : n;
 }
 
+// --- SP2GKA Home and menu (color displays 200x280 and up) ---
+static bool sp_look(void) { return gfx_bpp() != 1 && gfx_width() >= 200 && gfx_height() >= 280; }
+
+static void sp_line(int x0, int y0, int x1, int y1, color_t c)
+{
+	int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y0 - y1 : y1 - y0;
+	int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+	for (;;) {
+		gfx_fill(x0, y0, 2, 2, c);
+		if (x0 == x1 && y0 == y1)
+			return;
+		int e2 = 2 * err;
+		if (e2 >= dy) { err += dy; x0 += sx; }
+		if (e2 <= dx) { err += dx; y0 += sy; }
+	}
+}
+
+// The console's colors follow the radio's own settings: Highlight color picks the glow, the light theme is an
+// amber LCD with black ink, high contrast is white on black.
+static struct { color_t bg, ink, soft, glow, deep; } spc;
+
+static void sp_colors(void)
+{
+	static const uint16_t rgb[UI_ACCENT_COUNT][3] = {
+		[UI_ACCENT_DEFAULT] = { 0, 224, 208 },	[UI_ACCENT_RED] = { 255, 80, 80 },
+		[UI_ACCENT_ORANGE] = { 255, 150, 32 },	[UI_ACCENT_YELLOW] = { 255, 214, 0 },
+		[UI_ACCENT_TEAL] = { 64, 232, 120 },	[UI_ACCENT_BLUE] = { 80, 168, 255 },
+		[UI_ACCENT_PURPLE] = { 180, 140, 255 },	[UI_ACCENT_PINK] = { 255, 112, 196 },
+	};
+	const uint16_t *c = rgb[ui_accent < UI_ACCENT_COUNT ? ui_accent : UI_ACCENT_DEFAULT];
+	spc.bg = ui_col.bg;
+	spc.ink = ui_col.fg;
+	spc.soft = ui_col.dim;
+	spc.glow = RGB565(c[0], c[1], c[2]);
+	spc.deep = RGB565(c[0] / 4, c[1] / 4, c[2] / 4);
+	if (ui_theme == UI_THEME_DARK) {
+		spc.bg = RGB565(0, 0, 0);
+	} else if (ui_theme == UI_THEME_LIGHT) {
+		spc.bg = RGB565(255, 180, 48);
+		spc.ink = spc.soft = spc.glow = RGB565(0, 0, 0);
+		spc.deep = RGB565(216, 144, 32);
+	} else if (ui_theme == UI_THEME_HIGH_CONTRAST) {
+		spc.glow = RGB565(255, 255, 255);
+		spc.deep = RGB565(64, 64, 64);
+	}
+}
+
+// Large anti-aliased frequency digits from sp_digits.h
+static int sp_digits_width(const char *t)
+{
+	int n = 0;
+	for (; *t; t++)
+		n += *t == '.' ? SPD_DOT : SPD_W;
+	return n;
+}
+
+static void sp_digits(int x, int y, const char *t, color_t on)
+{
+	// the soft edge: the color at half strength over black
+	color_t half = RGB565((((on >> 11) + (spc.bg >> 11)) << 3) / 2, ((((on >> 5) & 63) + ((spc.bg >> 5) & 63)) << 2) / 2,
+			      (((on & 31) + (spc.bg & 31)) << 3) / 2);
+	for (; *t; t++) {
+		int g = *t == '.' ? 10 : *t >= '0' && *t <= '9' ? *t - '0' : -1;
+		int w = *t == '.' ? SPD_DOT : SPD_W;
+		for (int row = 0; g >= 0 && row < SPD_H; row++)
+			for (int col = 0; col < w; col++) {
+				int l = (sp_glyphs[g][row][col / 4] >> (2 * (col % 4))) & 3;
+				if (l)
+					gfx_fill(x + col, y + row, 1, 1, l == 2 ? on : half);
+			}
+		x += w;
+	}
+}
+
+static void sp_center(const font_t *f, int x, int y, int w, const char *t, color_t c)
+{
+	char fit[48];
+	gfx_text_fit(f, t, w, fit, sizeof fit);
+	gfx_text(f, x + (w - gfx_text_width(f, fit)) / 2, y, fit, c);
+}
+
+// Corner marks around a panel
+static void sp_corners(int x, int y, int w, int h, color_t c)
+{
+	for (int i = 0; i < 4; i++) {
+		int cx = (i & 1) ? x + w - 12 : x, cy = (i & 2) ? y + h - 2 : y;
+		gfx_fill(cx, cy, 12, 2, c);
+		gfx_fill((i & 1) ? x + w - 2 : x, (i & 2) ? y + h - 12 : y, 2, 12, c);
+	}
+}
+
+// Own header: state lamp, brand, mode and flags, battery
+static int sp_header(const radio_view_t *v, const ui_state_t *s)
+{
+	const font_t *sm = ui_layout.small;
+	int w = gfx_width(), h = sm->h + 6;
+	color_t lamp = v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : spc.deep;
+	gfx_round_fill(2, 4, 14, h - 8, lamp);
+	char name[17] = "";
+	ui_svc_name_get(UI_NAME_RADIO, name);
+	name[16] = 0;
+	int x = gfx_text(sm, 22, 3, name[0] ? name : "SP2GKA", spc.glow) + 8;
+	x = gfx_text(sm, x, 3, mode_word(v), spc.ink) + 8;
+	const char *flag = s->locked ? "LOCK" : s->scanning ? "SCAN" : v->monitor ? "MON" : NULL;
+	if (flag != NULL)
+		gfx_text(sm, x, 3, flag, ui_col.warn);
+	if (!s->no_battery) {
+		int bx = w - 36;
+		gfx_rect(bx, 6, 32, h - 12, spc.ink);
+		gfx_fill(bx + 32, 9, 2, h - 18, spc.ink);
+		gfx_fill(bx + 2, 8, s->battery_pct * 28 / 100, h - 16, s->battery_pct > 20 ? spc.glow : ui_col.tx);
+	}
+	gfx_hline(0, h, w, spc.glow);
+	return h + 2;
+}
+
+// Own footer: two outlined keys instead of the hint bar
+static void sp_keys(const char *left, const char *right)
+{
+	const font_t *sm = ui_layout.small;
+	int w = gfx_width(), h = sm->h + 4, y = gfx_height() - h, kw = w / 2 - 4;
+	for (int i = 0; i < 2; i++) {
+		int x = i ? w - kw : 0;
+		gfx_round_fill(x, y, kw, h, spc.glow);
+		gfx_round_fill(x + 1, y + 1, kw - 2, h - 2, spc.bg);
+		sp_center(sm, x, y + 2, kw, i ? right : left, spc.glow);
+	}
+}
+
+static void sp_home(const radio_view_t *v, const ui_state_t *s)
+{
+	ui_layout_t saved = ui_layout;
+	const font_t *sm = ui_layout.small, *big = ui_layout.large;
+	int w = gfx_width();
+	bool tx = v->state == RS_TX;
+	sp_colors();
+	color_t main_c = tx ? ui_col.tx : v->state == RS_RX ? ui_col.rx : spc.glow;
+	char buf[48];
+	sbuf_t b;
+
+	gfx_clear(spc.bg);
+	int y = sp_header(v, s) + 4;
+
+	// Channel line: a big channel number block and the name, or the VFO and its step
+	gfx_fill(0, y, 46, big->h + sm->h, spc.deep);
+	sb_init(&b, buf, sizeof buf);
+	if (v->vfo)
+		sb_str(&b, "VFO");
+	else
+		sb_u32(&b, v->zone_pos + 1u, 2);
+	sp_center(v->vfo ? sm : big, 0, y + (big->h + sm->h - (v->vfo ? sm->h : big->h)) / 2, 46, buf, spc.ink);
+	sb_init(&b, buf, sizeof buf);
+	if (v->vfo) {
+		sb_str(&b, "Strojenie");
+	} else {
+		sb_str(&b, v->ch.name);
+	}
+	char fit[48];
+	gfx_text_fit(big, buf, w - 54, fit, sizeof fit);
+	gfx_text(big, 52, y, fit, spc.ink);
+	sb_init(&b, buf, sizeof buf);
+	if (v->vfo) {
+		sb_str(&b, "krok ");
+		sb_u32(&b, v->vfo_step_hz / 1000u, 1);
+		if (v->vfo_step_hz % 1000u) {
+			sb_chr(&b, '.');
+			sb_u32(&b, (v->vfo_step_hz % 1000u) / 10u, 2);
+		}
+		sb_str(&b, " kHz");
+	} else {
+		sb_str(&b, v->zone_name);
+	}
+	gfx_text_fit(sm, buf, w - 54, fit, sizeof fit);
+	gfx_text(sm, 52, y + big->h, fit, spc.soft);
+	y += big->h + sm->h + 8;
+
+	// The frequency in segments
+	sb_init(&b, buf, sizeof buf);
+	sb_freq(&b, tx ? v->ch.tx_hz : v->ch.rx_hz);
+	int dw = sp_digits_width(buf);
+	sp_corners(0, y, w, SPD_H + 12, spc.glow);
+	sp_digits(dw < w ? (w - dw) / 2 : 0, y + 6, buf, main_c);
+	y += SPD_H + 12;
+	gfx_text(sm, w - gfx_text_width(sm, "MHz") - 4, y, "MHz", spc.soft);
+#if CONFIG_DMR
+	if (v->ch.mode == RADIO_MODE_DMR && v->dmr.active) {
+		sb_init(&b, buf, sizeof buf);
+		sb_str(&b, GLYPH_ARROW);
+		sb_target(&b, v->dmr.target_id, v->dmr.target_private, v->dmr.target_name);
+		gfx_text_fit(sm, buf, w - 40, fit, sizeof fit);
+		gfx_text(sm, 4, y, fit, spc.ink);
+	}
+#endif
+	y += sm->h + 6;
+
+	// S meter: tall LED blocks with a scale
+	int lit = v->state == RS_RX ? (v->rssi_dbm + 120) * 20 / 60 : 0;
+	int pitch = w / 20;
+	for (int i = 0; i < 20; i++) {
+		int hh = 8 + i;
+		color_t c = i >= lit ? spc.deep : i >= 14 ? ui_col.tx : i >= 10 ? ui_col.warn : spc.glow;
+		gfx_fill(i * pitch + 1, y + 28 - hh, pitch - 2, hh, c);
+	}
+	y += 30;
+	gfx_text(sm, 0, y, "S 1 3 5 7 9", spc.soft);
+	gfx_text(sm, w - gfx_text_width(sm, "+20 +40"), y, "+20 +40", ui_col.tx);
+	y += sm->h + 6;
+
+	// Tones or slot and color code, DG-ID on C4FM, power and squelch, as each mode words them
+	gfx_hline(0, y, w, spc.deep);
+	ui_layout.chips_y = y + 3;
+	draw_chips(v, s);
+	y += sm->h + 6;
+	gfx_hline(0, y, w, spc.deep);
+	y += 3;
+
+	// The last call or what is coming in, as the stock code words it
+	ui_layout.activity_y = y;
+	ui_layout.activity_h = gfx_height() - sm->h - 6 - y;
+	if (ui_layout.activity_h >= sm->h)
+		draw_activity(v, s);
+	ui_layout = saved;
+	sp_keys("MENU", "SZYBKIE");
+}
+
+// Small icons for the menu, drawn from blocks in a 28 px box
+static void sp_icon(int n, int x, int y, color_t c, color_t bg)
+{
+	switch (n) {
+	case 1: gfx_round_fill(x + 8, y, 12, 12, c); gfx_round_fill(x + 3, y + 14, 22, 14, c); break;
+	case 2: gfx_fill(x, y + 4, 28, 20, c); for (int i = 0; i < 14; i++) { gfx_fill(x + i, y + 4 + i * 2 / 3, 2, 2, bg); gfx_fill(x + 26 - i, y + 4 + i * 2 / 3, 2, 2, bg); } break;
+	case 3: gfx_round_fill(x + 1, y + 1, 26, 26, c); gfx_fill(x + 13, y + 6, 3, 10, bg); gfx_fill(x + 13, y + 14, 9, 3, bg); break;
+	case 4: gfx_fill(x, y + 3, 12, 6, c); gfx_fill(x, y + 8, 28, 18, c); break;
+	case 5: gfx_fill(x + 13, y + 8, 3, 20, c); gfx_round_fill(x + 10, y + 4, 9, 9, c); gfx_fill(x + 2, y, 3, 16, c); gfx_fill(x + 23, y, 3, 16, c); break;
+	case 6: gfx_round_fill(x + 14, y, 14, 14, c); gfx_fill(x + 21, y, 5, 7, bg); for (int i = 0; i < 18; i++) gfx_fill(x + i, y + 23 - i, 5, 5, c); break;
+	default: for (int i = 0; i < 3; i++) { gfx_fill(x, y + 4 + i * 9, 28, 3, c); gfx_round_fill(x + 4 + i * 8, y + 1 + i * 9, 9, 9, c); } break;
+	}
+}
+
+// The main menu as an icon screen, two across
+static void sp_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+{
+	const font_t *sm = ui_layout.small;
+	int w = gfx_width();
+	sp_colors();
+	gfx_clear(spc.bg);
+	int y = sp_header(v, s) + 4;
+	int th = (gfx_height() - sm->h - 8 - y) / 4, tw = w / 2;
+	for (uint16_t i = 0; i < l->count; i++) {
+		ui_item_t it;
+		it.label[0] = it.value[0] = 0;
+		it.num = 0;
+		it.flags = 0;
+		l->item(i, &it);
+		int x = (i & 1) * tw, ty = y + (i / 2) * th;
+		bool on = i == l->focus;
+		color_t bg = on ? spc.deep : spc.bg;
+		if (!on)
+			gfx_hline(x + 12, ty + th - 1, tw - 24, spc.deep);
+		if (on) {
+			gfx_round_fill(x + 2, ty, tw - 4, th - 2, spc.glow);
+			gfx_round_fill(x + 4, ty + 2, tw - 8, th - 6, bg);
+		}
+		sp_icon(it.num - '0', x + (tw - 28) / 2, ty + (th - 30 - sm->h) / 2, on ? spc.ink : spc.glow, bg);
+		sp_center(sm, x + 4, ty + th - sm->h - 4, tw - 8, it.label, spc.ink);
+	}
+	ui_draw_banner(s);
+	sp_keys("OK", "WSTECZ");
+}
+
+static bool sp_ok(void) { return sp_look(); }
+
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small;
 	int w = gfx_width();
+	if (sp_look() && l->count && l->count <= 8 && l->hint != NULL
+	    && strcmp(l->hint, TR(HINT_1_7_OPEN_BACK, "1-7 open  Back")) == 0) {
+		sp_grid(v, s, l);
+		return;
+	}
 	gfx_clear(ui_col.bg);
 	int y = list_top(v, s, l, true);
 	int y_end = list_bottom(s);
@@ -3668,11 +3963,16 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 			vfg = ui_col.warn;
 		if (focus) {
 			color_t bg = (it.flags & UI_ITEM_EDIT) ? ui_col.warn : ui_col.focus;
-			gfx_fill(0, ry, w, L->row_h, bg);
+			if (gfx_bpp() == 1)
+				gfx_fill(0, ry, w, L->row_h, bg);
+			else
+				gfx_round_fill(0, ry, w, L->row_h - 1, bg);
 			fg = gfx_bpp() == 1 ? ui_col.bg : (it.flags & UI_ITEM_EDIT) ? ui_col.pill_dark_fg : ui_col.focus_fg;
 			vfg = fg;
 		}
-		int x = 1;
+		if (!focus && gfx_bpp() != 1)
+			gfx_hline(4, ry + L->row_h - 1, w - 8, ui_col.hint_bg);
+		int x = 4;
 		if (gfx_bpp() == 1 && !focus)
 			x = gfx_text(f, 0, ry + pad, " ", fg);
 		if (it.num) {

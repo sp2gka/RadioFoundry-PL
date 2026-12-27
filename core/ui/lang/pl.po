@@ -1915,7 +1915,7 @@ msgstr " kn"
 #: core/ui/ui_menus.c
 msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
 msgid "VFO: type a frequency"
-msgstr "VFO: wpisz czestotliwosc"
+msgstr "VFO: wpisz czest."
 
 #: core/ui/ui_menus.c
 msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
